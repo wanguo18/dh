@@ -1,9 +1,10 @@
-﻿// functions/admin/login.js
+// edge-functions/admin/login.js
 
 import { timingSafeEqual, buildSessionCookie, MAX_TIMING_SAFE_INPUT_LENGTH } from '../_middleware';
 import { consumeRateLimit, clearRateLimitIfUnchanged, getClientIp, RATE_LIMIT_UNAVAILABLE_MESSAGE } from '../lib/rate-limit';
 import { getTurnstileConfig, verifyTurnstileToken } from '../lib/turnstile';
 import { escapeHTML } from '../lib/utils';
+import { resolveRuntimeEnv } from '../lib/storage-adapter';
 
 async function createAdminSession(env, ttl = 86400) {
   const token = crypto.randomUUID();
@@ -149,7 +150,8 @@ function renderLoginPage(message = '', env = {}, status = 200) {
 
 // GET: 显示登录页面
 export async function onRequestGet(context) {
-    const { request } = context;
+  const { request } = context;
+  const env = resolveRuntimeEnv(context.env);
   const url = new URL(request.url);
   const error = url.searchParams.get('error');
 
@@ -158,7 +160,8 @@ export async function onRequestGet(context) {
 
 // POST: 处理登录提交
 export async function onRequestPost(context) {
-    const { request } = context;
+  const { request } = context;
+  const env = resolveRuntimeEnv(context.env);
 
   try {
     // 获取客户端 IP
