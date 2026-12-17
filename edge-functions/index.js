@@ -1,0 +1,558 @@
+// functions/index.js
+import { isAdminAuthenticated, getHomeCacheKey, clearHomeCacheDirtyIfValue, markHomeCacheDirty, getHomeCacheDirtyValue, getGraphCacheGeneration, writeHomeCacheIfUnchanged } from './_middleware';
+import { FONT_MAP } from './constants';
+import { escapeHTML, sanitizeUrl, normalizeSortOrder, getStyleStr, sanitizeStyleColor } from './lib/utils';
+import { getSettingsKeys, parseSettings } from './lib/settings-parser';
+import { renderHorizontalMenu, renderVerticalMenu } from './lib/menu-renderer';
+import { renderSearchBox } from './lib/search-renderer';
+import { renderSiteCards, renderEmptyState } from './lib/card-renderer';
+import { buildCardHydrationState } from './lib/card-model';
+import { ensureSchemaReady } from './lib/schema-migration';
+import { resolveWallpaperUrl } from './lib/wallpaper-defaults';
+import { resolveRuntimeEnv } from './lib/storage-adapter';
+
+// 模板内容在 Worker 运行时实例生命周期内不变（部署会替换实例），缓存避免每次 MISS 重复读取模板
+let cachedTemplateHtml = null;
+async function getTemplateHtml(env, requestUrl) {
+  if (cachedTemplateHtml !== null) return cachedTemplateHtml;
+  const targetUrl = new URL('/index.html', requestUrl);
+  if (env?.ASSETS && typeof env.ASSETS.fetch === 'function') {
+    try {
+      const assetRes = await env.ASSETS.fetch(targetUrl);
+      if (assetRes && assetRes.ok) {
+        cachedTemplateHtml = await assetRes.text();
+        return cachedTemplateHtml;
+      }
+    } catch {
+      // 回退到标准 fetch
+    }
+  }
+  const res = await fetch(targetUrl.toString());
+  cachedTemplateHtml = await res.text();
+  return cachedTemplateHtml;
+}
+
+function getThemeClasses(isCustomWallpaper) {
+  return isCustomWallpaper ? {
+    headerClass: 'bg-transparent border-none shadow-none transition-colors duration-300',
+    containerClass: 'rounded-2xl',
+    titleColorClass: 'text-gray-900 dark:text-gray-100',
+    subTextColorClass: 'text-gray-600 dark:text-gray-300',
+    searchInputClass: 'bg-white/90 backdrop-blur border border-gray-200 text-gray-800 placeholder-gray-400 focus:ring-primary-200 focus:border-primary-400 focus:bg-white dark:bg-gray-800/90 dark:border-gray-600 dark:text-gray-200 dark:focus:bg-gray-800',
+    searchIconClass: 'text-gray-400 dark:text-gray-500',
+  } : {
+    headerClass: 'bg-primary-700 text-white border-b border-primary-600 shadow-sm dark:bg-gray-900 dark:border-gray-800',
+    containerClass: 'rounded-2xl border border-primary-100/60 bg-white/80 backdrop-blur-sm shadow-sm dark:bg-gray-800/80 dark:border-gray-700',
+    titleColorClass: 'text-white',
+    subTextColorClass: 'text-primary-100/90 dark:text-gray-400',
+    searchInputClass: 'bg-white/15 text-white placeholder-primary-200 focus:ring-white/30 focus:bg-white/20 border-none dark:bg-gray-800/50 dark:text-gray-200 dark:placeholder-gray-500',
+    searchIconClass: 'text-primary-200 dark:text-gray-500',
+  };
+}
+
+function normalizeCssPixelValue(value, fallback) {
+  const normalized = String(value ?? '').trim().replace(/[^0-9]/g, '');
+  if (normalized === '') return String(fallback);
+  return normalized;
+}
+
+export async function onRequest(context) {
+  const { request } = context;
+  const env = resolveRuntimeEnv(context.env);
+
+  const isAuthenticated = await isAdminAuthenticated(request, env);
+  const includePrivate = isAuthenticated ? 1 : 0;
+
+  // === 1. 缓存检查 ===
+  const url = new URL(request.url);
+  const isHomePage = url.pathname === '/' && !url.search;
+  const cacheScope = isAuthenticated ? 'private' : 'public';
+  const cookies = request.headers.get('Cookie') || '';
+  const hasLegacyStaleCookie = cookies.includes('iori_cache_stale=1');
+  const hasPublicStaleCookie = hasLegacyStaleCookie || cookies.includes('iori_cache_public_stale=1');
+  const hasPrivateStaleCookie = hasLegacyStaleCookie || cookies.includes('iori_cache_private_stale=1');
+  let shouldClearCookie = false;
+  let cacheDirty = false;
+  let cacheDirtyValue = null;
+  let cacheGeneration = null;
+
+  if (isHomePage) {
+    if (isAuthenticated && (hasPublicStaleCookie || hasPrivateStaleCookie)) {
+      if (hasPublicStaleCookie && hasPrivateStaleCookie) {
+        await markHomeCacheDirty(env, 'all');
+      } else if (hasPublicStaleCookie) {
+        await markHomeCacheDirty(env, 'public');
+      } else {
+        await markHomeCacheDirty(env, 'private');
+      }
+      shouldClearCookie = true;
+    }
+
+    let cachedHtml = null;
+    try {
+      [cacheDirtyValue, cacheGeneration] = await Promise.all([
+        getHomeCacheDirtyValue(env, cacheScope),
+        ensureSchemaReady(env).then(() => getGraphCacheGeneration(env)),
+      ]);
+      if (cacheGeneration !== null) {
+        cachedHtml = await env.NAV_AUTH.get(getHomeCacheKey(cacheScope, cacheGeneration));
+      }
+    } catch (e) {
+      console.warn('Failed to read home cache:', e);
+      cachedHtml = null;
+      cacheDirtyValue = null;
+      cacheGeneration = null;
+    }
+    cacheDirty = !!cacheDirtyValue;
+
+    if (!cacheDirty && cachedHtml) {
+      const response = new Response(cachedHtml, {
+        headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': isAuthenticated ? 'private, no-store, max-age=0' : 'public, max-age=0, must-revalidate',
+          'X-Cache': 'HIT',
+        }
+      });
+
+      if (shouldClearCookie) {
+        response.headers.append('Set-Cookie', 'iori_cache_stale=; Path=/; Max-Age=0; SameSite=Lax');
+        response.headers.append('Set-Cookie', 'iori_cache_public_stale=; Path=/; Max-Age=0; SameSite=Lax');
+        response.headers.append('Set-Cookie', 'iori_cache_private_stale=; Path=/; Max-Age=0; SameSite=Lax');
+      }
+
+      return response;
+    }
+  }
+
+  // === 2. 并行执行数据库查询 + 模板获取 ===
+  const categoryQuery = isAuthenticated
+    ? 'SELECT id, catelog, sort_order, parent_id, is_private FROM category ORDER BY sort_order ASC, id ASC'
+    : 'SELECT id, catelog, sort_order, parent_id FROM category WHERE is_private = 0 ORDER BY sort_order ASC, id ASC';
+
+  const settingsKeys = getSettingsKeys();
+  const settingsPlaceholders = settingsKeys.map(() => '?').join(',');
+  const sitesQuery = `SELECT id, name, url, logo, desc, catelog_id, catelog_name
+                      FROM sites WHERE (is_private = 0 OR ? = 1) ORDER BY sort_order ASC, create_time DESC`;
+
+  const [categoriesResult, settingsResult, sitesResult, templateHtml] = await Promise.all([
+    env.NAV_DB.prepare(categoryQuery).all(),
+    env.NAV_DB.prepare(`SELECT key, value FROM settings WHERE key IN (${settingsPlaceholders})`).bind(...settingsKeys).all(),
+    env.NAV_DB.prepare(sitesQuery).bind(includePrivate).all(),
+    getTemplateHtml(env, request.url)
+  ]);
+
+  // === 3. 处理分类结果 — 构建分类树 ===
+  let categories = categoriesResult.results || [];
+
+  const categoryMap = new Map();
+  const categoryIdMap = new Map();
+  const rootCategories = [];
+
+  categories.forEach(cat => {
+    cat.children = [];
+    cat.sort_order = normalizeSortOrder(cat.sort_order);
+    categoryMap.set(cat.id, cat);
+    if (cat.catelog) categoryIdMap.set(cat.catelog, cat.id);
+  });
+
+  categories.forEach(cat => {
+    if (cat.parent_id && categoryMap.has(cat.parent_id)) {
+      categoryMap.get(cat.parent_id).children.push(cat);
+    } else {
+      rootCategories.push(cat);
+    }
+  });
+
+  const sortCats = (cats) => {
+    cats.sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
+    cats.forEach(c => sortCats(c.children));
+  };
+  sortCats(rootCategories);
+
+  // === 4. 解析设置 ===
+  const S = parseSettings(settingsResult.results || settingsResult);
+
+  // === 5. 处理站点结果 ===
+  let allSites = sitesResult.results || [];
+
+  function resolveCatalogId(catalogValue, options = {}) {
+    const value = String(catalogValue || '').trim();
+    if (!value || value.toLowerCase() === 'all') return null;
+    if (/^\d+$/.test(value)) {
+      const id = Number(value);
+      if (categoryMap.has(id)) return id;
+    }
+    return options.allowName && categoryIdMap.has(value) ? categoryIdMap.get(value) : null;
+  }
+
+  // === 6. 确定目标分类 ===
+  const requestedCatalogValue = (url.searchParams.get('catalog') || '').trim();
+  let requestedCatalogId = resolveCatalogId(requestedCatalogValue);
+
+  if (!requestedCatalogValue) {
+    const defaultCat = (S.home_default_category || '').trim();
+    requestedCatalogId = resolveCatalogId(defaultCat, { allowName: true });
+  }
+
+  let targetCategoryIds = [];
+  let currentCatalogName = '';
+  const catalogExists = requestedCatalogId !== null;
+
+  if (catalogExists) {
+    const requestedCategory = categoryMap.get(requestedCatalogId);
+    currentCatalogName = requestedCategory.catelog;
+    targetCategoryIds.push(requestedCatalogId);
+  }
+
+  const sites = targetCategoryIds.length > 0
+    ? allSites.filter(site => targetCategoryIds.includes(site.catelog_id))
+    : allSites;
+
+  // === 7. 壁纸处理 ===
+  const resolvedWallpaperUrl = resolveWallpaperUrl(S.layout_custom_wallpaper, S.layout_card_style);
+  const isCustomWallpaper = Boolean(resolvedWallpaperUrl);
+  const themeClass = isCustomWallpaper ? 'custom-wallpaper' : '';
+
+  // === 8. 计算主题样式 ===
+  const themeClasses = getThemeClasses(isCustomWallpaper);
+  const { headerClass, containerClass, titleColorClass, subTextColorClass } = themeClasses;
+
+  // === 9. 生成菜单 HTML ===
+  const allLinkActive = !catalogExists;
+  const allLinkClass = allLinkActive ? 'active' : 'inactive';
+  const allLinkActiveMarker = allLinkActive ? 'nav-item-active' : '';
+  const horizontalAllLink = `
+    <div class="menu-item-wrapper relative inline-block text-left">
+      <a href="?catalog=all" class="nav-btn ${allLinkClass} ${allLinkActiveMarker}">全部</a>
+    </div>`;
+  const horizontalCatalogMarkup = horizontalAllLink + renderHorizontalMenu(rootCategories, currentCatalogName);
+  const catalogLinkMarkup = renderVerticalMenu(rootCategories, currentCatalogName, isCustomWallpaper);
+
+  // === 10. 生成站点卡片 HTML ===
+  let sitesGridMarkup = sites.length > 0
+    ? renderSiteCards(sites, S)
+    : renderEmptyState(categories.length, S.home_hide_admin);
+
+  // === 11. 计算 Grid 列数 ===
+  const getMobileGridClass = (cols) => {
+    if (cols === '1') return 'grid-cols-1';
+    if (cols === '3') return 'grid-cols-3';
+    if (cols === '4') return 'grid-cols-4';
+    return 'grid-cols-2';
+  };
+  const getDesktopGridClass = (cols) => {
+    if (cols === '5') return 'md:grid-cols-3 lg:grid-cols-5';
+    if (cols === '6') return 'md:grid-cols-3 lg:grid-cols-5 min-[1200px]:grid-cols-6';
+    if (cols === '7') return 'md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-7';
+    return 'md:grid-cols-3 lg:grid-cols-4';
+  };
+  const getCardStyleGridClass = (style, prefix) => {
+    if (style === 'style3') return `${prefix}-card-style3`;
+    return style === 'style2' ? `${prefix}-card-style2` : `${prefix}-card-style1`;
+  };
+  const mobileCardStyleClass = getCardStyleGridClass(S.mobile_layout_card_style, 'mobile');
+  const desktopCardStyleClass = getCardStyleGridClass(S.layout_card_style, 'desktop');
+  let gridClass = `grid ${getMobileGridClass(S.mobile_layout_grid_cols)} ${getDesktopGridClass(S.layout_grid_cols)} ${mobileCardStyleClass} ${desktopCardStyleClass} gap-3 sm:gap-6 justify-items-center`;
+
+  // === 12. 计算文本和统计信息 ===
+  const headingPlainText = currentCatalogName ? `${currentCatalogName} · ${sites.length} 个书签` : `全部收藏 · ${sites.length} 个书签`;
+  const headingText = escapeHTML(headingPlainText);
+  const headingDefaultAttr = escapeHTML(headingPlainText);
+  const headingActiveAttr = catalogExists ? escapeHTML(currentCatalogName) : '';
+  const submissionEnabled = String(env.ENABLE_PUBLIC_SUBMISSION) === 'true';
+  const submissionClass = submissionEnabled ? '' : '!hidden';
+  const siteName = S.home_site_name || env.SITE_NAME || '灰色轨迹';
+  const siteDescription = S.home_site_description || env.SITE_DESCRIPTION || '一个优雅、快速、易于部署的书签（网址）收藏与分享平台，完全基于 Cloudflare 全家桶构建';
+  const footerText = S.home_footer_text || env.FOOTER_TEXT || '曾梦想仗剑走天涯';
+  const titleStyle = getStyleStr(S.home_title_size, S.home_title_color, S.home_title_font);
+  const subtitleStyle = getStyleStr(S.home_subtitle_size, S.home_subtitle_color, S.home_subtitle_font);
+  const statsStyle = getStyleStr(S.home_stats_size, S.home_stats_color, S.home_stats_font);
+  const hitokotoStyle = getStyleStr(S.home_hitokoto_size, S.home_hitokoto_color, S.home_hitokoto_font);
+  const hitokotoContent = S.home_hide_hitokoto ? '' : '疏影横斜水清浅,暗香浮动月黄昏。';
+  const shouldRenderStatsRow = !S.home_hide_stats || !S.home_hide_hitokoto;
+  const statsRowPyClass = shouldRenderStatsRow ? 'my-8' : 'hidden';
+  const statsRowHiddenClass = shouldRenderStatsRow ? '' : 'hidden';
+
+  // === 13. 搜索框 ===
+  const searchBox = renderSearchBox(S, themeClasses);
+
+  // === 14. Header HTML ===
+  const safeSiteName = escapeHTML(siteName);
+  const safeSiteDesc = escapeHTML(siteDescription);
+  const horizontalTitleHtml = S.layout_hide_title ? '' : `<h1 class="text-3xl md:text-4xl font-bold tracking-tight mb-3 ${titleColorClass}" ${titleStyle}>${safeSiteName}</h1>`;
+  const horizontalSubtitleHtml = S.layout_hide_subtitle ? '' : `<p class="${subTextColorClass} opacity-90 text-sm md:text-base" ${subtitleStyle}>${safeSiteDesc}</p>`;
+  const categoryPosition = S.home_category_position;
+  const isHorizontalCategoryLayout = categoryPosition !== 'left';
+  const categoryFlow = S.home_category_flow === 'multi_line' ? 'multi_line' : 'single_line';
+  const horizontalCategoryNavShellClass = categoryPosition === 'top'
+    ? 'horizontal-category-nav-shell is-top relative mx-auto'
+    : 'horizontal-category-nav-shell relative mx-auto';
+  const horizontalCategoryNavJustifyClass = categoryFlow === 'multi_line' ? 'justify-start' : 'justify-center';
+  const horizontalCategoryNavWrapClass = categoryFlow === 'multi_line' ? 'flex-wrap' : 'flex-nowrap';
+  const horizontalCategoryNavOverflowClass = 'overflow-visible';
+  const horizontalCategoryNavFlowClass = categoryFlow === 'multi_line' ? 'is-multi-line' : 'is-single-line';
+  const horizontalMoreHtml = categoryFlow === 'multi_line' ? '' : `
+          <div id="horizontalMoreWrapper" class="relative hidden">
+            <button id="horizontalMoreBtn" class="nav-btn inactive">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z" /></svg>
+            </button>
+            <div id="horizontalMoreDropdown" class="dropdown-menu hidden absolute mt-2 w-auto z-50"></div>
+          </div>`;
+  const horizontalCategoryNavHtml = `
+      <div class="${horizontalCategoryNavShellClass}">
+        <div id="horizontalCategoryNav" class="flex ${horizontalCategoryNavWrapClass} ${horizontalCategoryNavJustifyClass} items-center gap-3 ${horizontalCategoryNavOverflowClass} ${horizontalCategoryNavFlowClass} transition-all duration-300">
+          ${horizontalCatalogMarkup}
+          ${horizontalMoreHtml}
+        </div>
+      </div>`;
+
+  const headerContent = `
+    <div class="${isHorizontalCategoryLayout ? 'home-horizontal-header max-w-5xl' : 'max-w-4xl py-8'} mx-auto text-center relative z-10 ${themeClass}">
+      ${categoryPosition === 'top' ? `<div class="hidden min-[550px]:block"><div class="category-nav-top-wrap">${horizontalCategoryNavHtml}</div></div>` : ''}
+      <div class="home-title-block max-w-4xl mx-auto mb-8">${horizontalTitleHtml}${horizontalSubtitleHtml}</div>
+      ${categoryPosition === 'above_search' ? `<div class="hidden min-[550px]:block mb-8">${horizontalCategoryNavHtml}</div>` : ''}
+      ${searchBox}
+      ${categoryPosition === 'below_search' ? `<div class="hidden min-[550px]:block mt-8">${horizontalCategoryNavHtml}</div>` : ''}
+    </div>`;
+
+  // === 15. 布局控制 ===
+  let sidebarClass = '';
+  let mainClass = 'lg:ml-64';
+  let sidebarToggleClass = '';
+  let mobileToggleVisibilityClass = 'lg:hidden';
+  let adminIconHtml = '';
+  const themeIconHtml = `
+    <button id="themeToggleBtn" class="top-action-icon theme-action-icon" title="切换主题">
+      <svg id="themeIconSun" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="block dark:hidden"><circle cx="12" cy="12" r="5"></circle><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg>
+      <svg id="themeIconMoon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="hidden dark:block"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+    </button>`;
+
+  if (isHorizontalCategoryLayout) {
+    sidebarClass = 'min-[550px]:hidden';
+    mainClass = '';
+    sidebarToggleClass = '!hidden';
+    mobileToggleVisibilityClass = 'min-[550px]:hidden';
+
+    if (!S.home_hide_admin) {
+      adminIconHtml = `
+        <a href="/admin" target="_blank" class="top-action-icon admin-action-icon" title="后台管理">
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M7 18a5 5 0 0 1 10 0"/></svg>
+        </a>`;
+    }
+  }
+
+  const topRightActionsHtml = `<div class="fixed top-4 right-4 z-50 flex items-center gap-3">${themeIconHtml}${adminIconHtml}</div>`;
+  const leftTopActionHtml = `
+    <div class="fixed top-4 left-4 z-50 ${mobileToggleVisibilityClass}">
+      <button id="sidebarToggle" class="p-2 rounded-lg bg-white dark:bg-gray-800 shadow-md hover:bg-gray-100 dark:hover:bg-gray-700">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-primary-500 dark:text-primary-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" /></svg>
+      </button>
+    </div>`;
+
+  const footerClass = isCustomWallpaper
+    ? 'bg-transparent py-8 px-6 mt-12 border-none shadow-none'
+    : 'bg-white py-8 px-6 mt-12 border-t border-primary-100 dark:bg-gray-900 dark:border-gray-800';
+  const hitokotoClass = (isCustomWallpaper ? 'text-black dark:text-gray-200' : 'text-gray-500 dark:text-gray-400') + ' ml-auto';
+
+  // === 16. 模板注入 ===
+  let html = templateHtml;
+
+  let headInjections = '';
+
+  if (S.home_hide_admin) {
+    headInjections += '<style>a[href^="/admin"] { display: none !important; }</style>';
+  }
+
+  const safeWallpaperUrl = sanitizeUrl(resolvedWallpaperUrl);
+  const defaultBgColor = '#fdf8f3';
+  let bgLayerHtml = '';
+  if (safeWallpaperUrl) {
+    const bgBlurIntensity = Number(S.layout_bg_blur_intensity) || 0;
+    const blurStyle = bgBlurIntensity > 0 ? `filter: blur(${bgBlurIntensity}px); transform: scale(1.02);` : '';
+    bgLayerHtml = `<div id="fixed-background" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -9999; pointer-events: none; overflow: hidden;"><img src="${safeWallpaperUrl}" alt="" fetchpriority="high" style="width: 100%; height: 100%; object-fit: cover; ${blurStyle}" /></div>`;
+  } else {
+    bgLayerHtml = `<div id="fixed-background" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -9999; pointer-events: none; background-color: ${defaultBgColor};"></div>`;
+  }
+
+  if (safeWallpaperUrl) {
+    headInjections += `<link rel="preload" as="image" href="${safeWallpaperUrl}">\n`;
+  }
+
+  headInjections += `<style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; }
+    #app-scroll { width: 100%; height: 100%; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
+    body { background-color: transparent !important; }
+    #fixed-background { transition: background-color 0.3s ease, filter 0.3s ease; }
+    @supports (-webkit-touch-callout: none) { #fixed-background { height: -webkit-fill-available; } }
+  </style>`;
+
+  const cardRadius = normalizeCssPixelValue(S.layout_card_border_radius, 12);
+  const mobileCardRadius = normalizeCssPixelValue(S.mobile_layout_card_border_radius, cardRadius);
+  const frostedBlur = normalizeCssPixelValue(S.layout_frosted_glass_intensity, 15);
+  const mobileFrostedBlur = normalizeCssPixelValue(S.mobile_layout_frosted_glass_intensity, frostedBlur);
+  headInjections += `<style>:root { --card-padding: 1.25rem; --card-radius: ${cardRadius}px; --frosted-glass-blur: ${frostedBlur}px; }@media (max-width: 767px) { :root { --card-radius: ${mobileCardRadius}px; --frosted-glass-blur: ${mobileFrostedBlur}px; } }</style>`;
+  const backgroundCss = (value) => `--card-background-opacity: ${1 - Number(value) / 100}; --card-background-filter: ${Number(value) > 0 && Number(value) < 100 ? 'blur(15px)' : 'none'};`;
+  headInjections += `<style>:root { ${backgroundCss(S.layout_background_transparency)} }@media (max-width: 767px) { :root { ${backgroundCss(S.mobile_layout_background_transparency)} } }</style>`;
+
+  const usedFonts = new Set();
+  if (!S.layout_hide_title && S.home_title_font) usedFonts.add(S.home_title_font);
+  if (!S.layout_hide_subtitle && S.home_subtitle_font) usedFonts.add(S.home_subtitle_font);
+  if (!S.home_hide_stats && S.home_stats_font) usedFonts.add(S.home_stats_font);
+  if (!S.home_hide_hitokoto && S.home_hitokoto_font) usedFonts.add(S.home_hitokoto_font);
+  if (S.card_title_font) usedFonts.add(S.card_title_font);
+  if (S.card_desc_font) usedFonts.add(S.card_desc_font);
+  if (S.mobile_card_title_font) usedFonts.add(S.mobile_card_title_font);
+  if (S.mobile_card_desc_font) usedFonts.add(S.mobile_card_desc_font);
+
+  let fontLinksHtml = '';
+  let needsFontPreconnect = false;
+  usedFonts.forEach(font => {
+    if (font && FONT_MAP[font]) {
+      fontLinksHtml += `<link rel="stylesheet" href="${FONT_MAP[font]}">`;
+      needsFontPreconnect = true;
+    }
+  });
+  const safeCustomFontUrl = sanitizeUrl(S.home_custom_font_url);
+  if (safeCustomFontUrl) fontLinksHtml += `<link rel="stylesheet" href="${safeCustomFontUrl}">`;
+  if (needsFontPreconnect) headInjections += `<link rel="preconnect" href="https://fonts.loli.net" crossorigin>`;
+  if (safeCustomFontUrl) {
+    try {
+      const customFontOrigin = new URL(safeCustomFontUrl).origin;
+      if (customFontOrigin !== 'https://fonts.loli.net') {
+        headInjections += `<link rel="preconnect" href="${escapeHTML(customFontOrigin)}" crossorigin>`;
+      }
+    } catch { /* 静默跳过 */ }
+  }
+  if (env.ICON_API) {
+    try {
+      const iconOrigin = new URL(env.ICON_API).origin;
+      headInjections += `<link rel="preconnect" href="${escapeHTML(iconOrigin)}" crossorigin>`;
+    } catch { /* 静默跳过 */ }
+  }
+  if (fontLinksHtml) headInjections += fontLinksHtml;
+
+  let customCardCss = '';
+  const desktopCardTitleStyle = getStyleStr(S.card_title_size, S.card_title_color, S.card_title_font).replace('style="', '').replace('"', '');
+  const mobileCardTitleStyle = getStyleStr(S.mobile_card_title_size, S.mobile_card_title_color, S.mobile_card_title_font).replace('style="', '').replace('"', '');
+  const desktopCardTitleColor = sanitizeStyleColor(S.card_title_color);
+  const mobileCardTitleColor = sanitizeStyleColor(S.mobile_card_title_color);
+  const desktopCardDescStyle = getStyleStr(S.card_desc_size, S.card_desc_color, S.card_desc_font).replace('style="', '').replace('"', '');
+  const mobileCardDescStyle = getStyleStr(S.card_desc_size, S.mobile_card_desc_color, S.mobile_card_desc_font).replace('style="', '').replace('"', '');
+  if (desktopCardTitleStyle || mobileCardTitleStyle) {
+    if (desktopCardTitleStyle) customCardCss += `@media (min-width: 768px) { .site-title, .site-card.style-3 .site-title { ${desktopCardTitleStyle} } }`;
+    if (mobileCardTitleStyle) customCardCss += `@media (max-width: 767px) { .site-title, .site-card.style-3 .site-title { ${mobileCardTitleStyle} } }`;
+  }
+  if (desktopCardTitleColor) customCardCss += `@media (min-width: 768px) { body { --desktop-card-title-color: ${desktopCardTitleColor}; } }`;
+  if (mobileCardTitleColor) customCardCss += `@media (max-width: 767px) { body { --mobile-card-title-color: ${mobileCardTitleColor}; } }`;
+  if (desktopCardDescStyle || mobileCardDescStyle) {
+    if (desktopCardDescStyle) customCardCss += `@media (min-width: 768px) { .site-card p { ${desktopCardDescStyle} } }`;
+    if (mobileCardDescStyle) customCardCss += `@media (max-width: 767px) { .site-card p { ${mobileCardDescStyle} } }`;
+  }
+  if (customCardCss) headInjections += `<style>${customCardCss}</style>`;
+
+  const cardHydrationState = buildCardHydrationState(allSites, S);
+  const safeSitesJson = JSON.stringify(cardHydrationState.cards).replace(/</g, '\\u003c');
+  const safeCardConfigsJson = JSON.stringify(cardHydrationState.configs).replace(/</g, '\\u003c');
+  const safeLayoutConfigJson = JSON.stringify({
+    hideDesc: S.layout_hide_desc,
+    hideLinks: S.layout_hide_links,
+    hideCategory: S.layout_hide_category,
+    gridCols: S.layout_grid_cols,
+    cardStyle: S.layout_card_style,
+    cardAnimation: S.layout_card_animation,
+    rememberLastCategory: S.home_remember_last_category,
+    ssrCatalogId: catalogExists ? requestedCatalogId : 'all',
+  }).replace(/</g, '\\u003c');
+
+  html = html.replace('</head>', headInjections + '</head>');
+
+  const pageStyleClasses = [
+    S.layout_card_style === 'style3' ? 'desktop-page-style3' : '',
+    S.mobile_layout_card_style === 'style3' ? 'mobile-page-style3' : '',
+    `category-pos-${categoryPosition}`,
+    submissionEnabled ? 'has-public-submission' : '',
+  ].filter(Boolean).join(' ');
+  html = html.replace(
+    '<body class="bg-secondary-50 font-sans text-gray-800">',
+    `<body class="bg-secondary-50 dark:bg-gray-900 font-sans text-gray-800 dark:text-gray-100 relative ${isCustomWallpaper ? 'custom-wallpaper' : ''} ${pageStyleClasses}">${bgLayerHtml}<div id="app-scroll">`
+  );
+  html = html.replace('</body>', '</div></body>');
+
+  const mainJsMarker = '<script src="/js/main.js';
+  if (!html.includes(mainJsMarker)) {
+    console.error('Card hydration injection skipped: main.js marker not found in template');
+  } else {
+    html = html.replace(
+      mainJsMarker,
+      () => `<script>window.IORI_SITES=${safeSitesJson};window.IORI_CARD_CONFIGS=${safeCardConfigsJson};window.IORI_LAYOUT_CONFIG=${safeLayoutConfigJson};</script>\n  ${mainJsMarker}`
+    );
+  }
+
+  const canonicalUrl = `${url.origin}/`;
+  const ogImageUrl = `${url.origin}/favicon.svg`;
+  const replacements = {
+    'HEADER_CONTENT': headerContent,
+    'HEADER_CLASS': headerClass,
+    'CONTAINER_CLASS': containerClass,
+    'FOOTER_CLASS': footerClass,
+    'HITOKOTO_CLASS': hitokotoClass,
+    'LEFT_TOP_ACTION': leftTopActionHtml,
+    'RIGHT_TOP_ACTION': topRightActionsHtml,
+    'SITE_NAME': escapeHTML(siteName),
+    'SITE_DESCRIPTION': escapeHTML(siteDescription),
+    'CANONICAL_URL': escapeHTML(canonicalUrl),
+    'OG_IMAGE_URL': escapeHTML(ogImageUrl),
+    'FOOTER_TEXT': escapeHTML(footerText),
+    'CATALOG_EXISTS': catalogExists ? 'true' : 'false',
+    'CATALOG_LINKS': catalogLinkMarkup,
+    'SUBMISSION_CLASS': submissionClass,
+    'HEADING_TEXT': headingText,
+    'HEADING_DEFAULT': headingDefaultAttr,
+    'HEADING_ACTIVE': headingActiveAttr,
+    'STATS_VISIBLE': S.home_hide_stats ? 'hidden' : '',
+    'STATS_STYLE': statsStyle,
+    'HITOKOTO_VISIBLE': S.home_hide_hitokoto ? 'hidden' : '',
+    'STATS_ROW_PY_CLASS': statsRowPyClass,
+    'STATS_ROW_HIDDEN': statsRowHiddenClass,
+    'HITOKOTO_CONTENT': hitokotoContent,
+    'HITOKOTO_STYLE': hitokotoStyle,
+    'SITES_GRID': sitesGridMarkup,
+    'CURRENT_YEAR': String(new Date().getFullYear()),
+    'SIDEBAR_CLASS': sidebarClass,
+    'MAIN_CLASS': mainClass,
+    'SIDEBAR_TOGGLE_CLASS': sidebarToggleClass,
+  };
+  html = html.replace(/\{\{(\w+)\}\}/g, (_, key) => replacements[key] ?? '');
+  html = html.replace('grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6', gridClass);
+
+  html = html.replace(/>\s+</g, '><');
+
+  // === 17. 返回响应 ===
+  const response = new Response(html, {
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': isAuthenticated ? 'private, no-store, max-age=0' : 'public, max-age=0, must-revalidate',
+    }
+  });
+
+  if (shouldClearCookie) {
+    response.headers.append('Set-Cookie', 'iori_cache_stale=; Path=/; Max-Age=0; SameSite=Lax');
+    response.headers.append('Set-Cookie', 'iori_cache_public_stale=; Path=/; Max-Age=0; SameSite=Lax');
+    response.headers.append('Set-Cookie', 'iori_cache_private_stale=; Path=/; Max-Age=0; SameSite=Lax');
+  }
+
+  if (isHomePage && cacheGeneration !== null) {
+    context.waitUntil((async () => {
+      try {
+        const wrote = await writeHomeCacheIfUnchanged(env, cacheScope, html, cacheGeneration);
+        if (wrote && cacheDirty) {
+          await clearHomeCacheDirtyIfValue(env, cacheScope, cacheDirtyValue);
+        }
+      } catch (e) {
+        console.warn('Failed to update home cache:', e);
+      }
+    })());
+  }
+
+  return response;
+}
