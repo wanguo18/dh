@@ -1,4 +1,4 @@
-import { isAdminAuthenticated, errorResponse, jsonResponse } from '../_middleware';
+﻿import { isAdminAuthenticated, errorResponse, jsonResponse } from '../_middleware';
 import { resolveWorkersAiModel } from '../lib/workers-ai-models';
 import { resolveRuntimeEnv } from '../lib/storage-adapter';
 
@@ -263,7 +263,7 @@ function formatAiContent(content, responseFormat) {
 
 export async function onRequestPost(context) {
   const env = resolveRuntimeEnv(context.env);
-    const { request, env } = context;
+        const { request } = context;
 
     // 1. 权限检查：必须是登录管理员
     if (!(await isAdminAuthenticated(request, env))) {
