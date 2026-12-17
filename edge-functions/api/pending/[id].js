@@ -1,4 +1,4 @@
-// functions/api/pending/[id].js
+﻿// functions/api/pending/[id].js
 import { isAdminAuthenticated, errorResponse, jsonResponse, clearGraphCache, markHomeCacheDirty, normalizeSortOrder } from '../../_middleware';
 import { buildFaviconUrl, normalizeUrlKey } from '../../lib/utils';
 import { findSitesByUrlKeys, isSiteUrlConflict, normalizeStoredBookmarkUrl } from '../../lib/site-url';
@@ -7,7 +7,7 @@ import { resolveRuntimeEnv } from '../../lib/storage-adapter';
 
 export async function onRequestPut(context) {
   const env = resolveRuntimeEnv(context.env);
-  const { request, env, params } = context;
+    const { request, params } = context;
   const id = params.id;
   
   if (!(await isAdminAuthenticated(request, env))) {
@@ -109,7 +109,7 @@ export async function onRequestPut(context) {
 
 export async function onRequestDelete(context) {
   const env = resolveRuntimeEnv(context.env);
-  const { request, env, params } = context;
+    const { request, params } = context;
   const id = params.id;
   
   if (!(await isAdminAuthenticated(request, env))) {
