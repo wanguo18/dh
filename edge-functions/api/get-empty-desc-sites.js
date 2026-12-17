@@ -1,10 +1,10 @@
-// functions/api/get-empty-desc-sites.js
+﻿// functions/api/get-empty-desc-sites.js
 import { isAdminAuthenticated, errorResponse, jsonResponse } from '../_middleware';
 import { resolveRuntimeEnv } from '../lib/storage-adapter';
 
 export async function onRequestGet(context) {
   const env = resolveRuntimeEnv(context.env);
-  const { request, env } = context;
+    const { request } = context;
 
   // 1. 身份验证
   if (!(await isAdminAuthenticated(request, env))) {
