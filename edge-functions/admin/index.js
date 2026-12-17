@@ -1,10 +1,12 @@
-﻿// functions/admin/index.js
+// edge-functions/admin/index.js
 
 import { buildSessionCookie, isAdminAuthenticated, getSessionToken } from '../_middleware';
+import { resolveRuntimeEnv } from '../lib/storage-adapter';
 
 // GET: 显示管理页面或重定向到登录
 export async function onRequestGet(context) {
-    const { request } = context;
+  const { request } = context;
+  const env = resolveRuntimeEnv(context.env);
 
   if (!(await isAdminAuthenticated(request, env))) {
     return new Response(null, {
@@ -22,25 +24,20 @@ export async function onRequestGet(context) {
     const url = new URL(request.url);
     url.pathname = '/admin/index.html';
 
-    const response = await env.ASSETS.fetch(url);
+    const response = env.ASSETS && typeof env.ASSETS.fetch === 'function'
+      ? await env.ASSETS.fetch(url)
+      : await fetch(url.toString());
 
     if (response.ok) {
-      // 从 KV 读取 CSRF token 并注入到 HTML
       const csrfToken = await env.NAV_AUTH.get(`csrf_${sessionToken}`);
       if (csrfToken) {
         let html = await response.text();
         html = html.replace('</head>', `<meta name="csrf-token" content="${csrfToken}">\n</head>`);
         const headers = new Headers(response.headers);
         headers.set('Cache-Control', 'no-store');
-        // 注入 meta 后 body 长度与内容都变了：原响应带来的 Content-Length 会截断页面，
-        // ETag 也不再对应当前内容。两者都删掉，交给运行时重新计算。
         headers.delete('Content-Length');
         headers.delete('ETag');
-        // response.text() 已经按 Content-Encoding 解压过 body，这里必须把头一并删掉，
-        // 否则浏览器会拿明文再解一次压。当前内部 fetch 不带 Accept-Encoding 所以
-        // ASSETS 不会压缩，删掉是为了不再依赖这个隐含前提。
         headers.delete('Content-Encoding');
-        // ASSETS 响应会带上静态资源的 CORS 头，后台页面是同源加载，不需要这些
         headers.delete('Access-Control-Allow-Origin');
         return new Response(html, { headers });
       }
