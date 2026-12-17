@@ -267,12 +267,14 @@ export function timingSafeEqual(a, b) {
   const encoder = new TextEncoder();
   const bufA = encoder.encode(a);
   const bufB = encoder.encode(b);
-  if (bufA.byteLength !== bufB.byteLength) {
-    const dummy = new Uint8Array(bufA.byteLength);
-    crypto.subtle.timingSafeEqual(bufA, dummy);
-    return false;
+  const len = Math.max(bufA.byteLength, bufB.byteLength);
+  let diff = bufA.byteLength ^ bufB.byteLength;
+  for (let i = 0; i < len; i++) {
+    const byteA = i < bufA.byteLength ? bufA[i] : 0;
+    const byteB = i < bufB.byteLength ? bufB[i] : 0;
+    diff |= byteA ^ byteB;
   }
-  return crypto.subtle.timingSafeEqual(bufA, bufB);
+  return diff === 0;
 }
 
 export async function validateCsrfToken(request, env) {
