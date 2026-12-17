@@ -1,4 +1,4 @@
-// functions/api/categories/[id].js
+﻿// functions/api/categories/[id].js
 import { isAdminAuthenticated, errorResponse, jsonResponse, normalizeSortOrder, markHomeCacheDirty } from '../../_middleware';
 import { normalizeCategoryName } from '../../lib/validators';
 import { isPrivateParentConflict } from '../../lib/category-write';
@@ -52,7 +52,7 @@ function isCycleGuardError(error) {
 
 export async function onRequestPut(context) {
   const env = resolveRuntimeEnv(context.env);
-  const { request, env, params } = context;
+  const { request, params } = context;
   const categoryId = decodeURIComponent(params.id);
   
   if (!(await isAdminAuthenticated(request, env))) {
