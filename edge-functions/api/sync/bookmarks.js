@@ -41,7 +41,7 @@ async function readBody(request) {
 export async function onRequestPost(context) {
   const env = resolveRuntimeEnv(context.env);
   const { request, data = {} } = context;
-  const env = resolveRuntimeEnv(context.env);
+  
   let lease = null;
   let client = null;
   try {
