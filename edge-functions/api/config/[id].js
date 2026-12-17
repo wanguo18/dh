@@ -1,4 +1,4 @@
-// functions/api/config/[id].js
+﻿// functions/api/config/[id].js
 import { isAdminAuthenticated, errorResponse, jsonResponse, normalizeSortOrder, markHomeCacheDirty } from '../../_middleware';
 import { buildFaviconUrl, normalizeUrlKey } from '../../lib/utils';
 import { findSitesByUrlKeys, isSiteUrlConflict, normalizeStoredBookmarkUrl } from '../../lib/site-url';
@@ -8,7 +8,7 @@ import { resolveRuntimeEnv } from '../../lib/storage-adapter';
 
 export async function onRequestGet(context) {
   const env = resolveRuntimeEnv(context.env);
-  const { request, env, params } = context;
+  const { request, params } = context;
   const id = params.id;
   const { results } = await env.NAV_DB.prepare(`SELECT id, name, url, logo, desc, catelog_id,
     catelog_name, sort_order, is_private, create_time, update_time FROM sites WHERE id = ?`).bind(id).all();
@@ -30,7 +30,7 @@ export async function onRequestGet(context) {
 
 export async function onRequestPut(context) {
   const env = resolveRuntimeEnv(context.env);
-  const { request, env, params } = context;
+  const { request, params } = context;
   const id = params.id;
 
   if (!(await isAdminAuthenticated(request, env))) {
@@ -119,7 +119,7 @@ export async function onRequestPut(context) {
 
 export async function onRequestDelete(context) {
   const env = resolveRuntimeEnv(context.env);
-  const { request, env, params } = context;
+  const { request, params } = context;
   const id = params.id;
 
   if (!(await isAdminAuthenticated(request, env))) {
