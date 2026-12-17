@@ -1,4 +1,4 @@
-// functions/api/config/import.js
+﻿// functions/api/config/import.js
 import { isAdminAuthenticated, errorResponse, jsonResponse, normalizeSortOrder, markHomeCacheDirty } from '../../_middleware';
 import { buildFaviconUrl, normalizeUrlKey } from '../../lib/utils';
 import { findSitesByUrlKeys, isSiteUrlConflict, normalizeStoredBookmarkUrl } from '../../lib/site-url';
@@ -60,7 +60,7 @@ function prepareImportSites(sites, categoryIds) {
 
 export async function onRequestPost(context) {
   const env = resolveRuntimeEnv(context.env);
-  const { request, env } = context;
+    const { request } = context;
 
   if (!(await isAdminAuthenticated(request, env))) {
     return errorResponse('Unauthorized', 401);
