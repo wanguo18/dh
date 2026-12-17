@@ -1,4 +1,4 @@
-import { buildSyncFolderStatements } from './bookmark-sync-folder-store';
+﻿import { buildSyncFolderStatements } from './bookmark-sync-folder-store';
 import { buildBookmarkSyncStatements, syncSitePayload } from './bookmark-sync-store';
 import { syncError } from './bookmark-sync-model';
 

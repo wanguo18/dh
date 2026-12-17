@@ -1,4 +1,4 @@
-import { getSyncProjectScope } from './bookmark-sync-project';
+﻿import { getSyncProjectScope } from './bookmark-sync-project';
 import { buildSyncFolderPlan } from './bookmark-sync-folders';
 import { getUrlMatchCandidates, jsonChunks } from './utils';
 

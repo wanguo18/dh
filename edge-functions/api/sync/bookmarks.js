@@ -1,4 +1,4 @@
-// functions/api/sync/bookmarks.js
+﻿// functions/api/sync/bookmarks.js
 import { errorResponse, jsonResponse, markHomeCacheDirty, getGraphCacheGeneration } from '../../_middleware';
 import { IMPORT_BODY_MAX_BYTES, INPUT_LIMITS } from '../../lib/validators';
 import { digestSyncValue, getBookmarkSyncClient } from '../../lib/bookmark-sync-auth';

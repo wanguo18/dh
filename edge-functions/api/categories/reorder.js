@@ -1,11 +1,11 @@
-import { isAdminAuthenticated, errorResponse, jsonResponse, markHomeCacheDirty } from '../../_middleware';
+﻿import { isAdminAuthenticated, errorResponse, jsonResponse, markHomeCacheDirty } from '../../_middleware';
 import { resolveRuntimeEnv } from '../../lib/storage-adapter';
 
 const REORDER_CHUNK_SIZE = 100;
 
 export async function onRequestPost(context) {
   const env = resolveRuntimeEnv(context.env);
-  const { request, env } = context;
+    const { request } = context;
 
   if (!(await isAdminAuthenticated(request, env))) {
     return errorResponse('Unauthorized', 401);

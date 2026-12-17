@@ -1,4 +1,4 @@
-import { buildPrivateDescendantStatements } from './privacy-guard';
+﻿import { buildPrivateDescendantStatements } from './privacy-guard';
 
 const categoryIdSql = 'COALESCE(?, (SELECT id FROM category WHERE sync_key = ?))';
 const refValues = ref => [typeof ref === 'number' ? ref : null, typeof ref === 'string' ? ref : null];

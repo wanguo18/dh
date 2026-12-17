@@ -1,4 +1,4 @@
-// functions/lib/menu-renderer.js
+﻿// functions/lib/menu-renderer.js
 // 渲染分类菜单 HTML（水平 + 垂直）
 
 import { escapeHTML } from './utils';

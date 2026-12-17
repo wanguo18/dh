@@ -1,4 +1,4 @@
-// 下拉菜单内联引擎图标，不需要请求第三方 favicon。
+﻿// 下拉菜单内联引擎图标，不需要请求第三方 favicon。
 const ENGINES = [
   {
     id: 'local', label: '站内',

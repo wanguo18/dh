@@ -1,4 +1,4 @@
-import { ensureSchemaReady } from './lib/schema-migration';
+﻿import { ensureSchemaReady } from './lib/schema-migration';
 import { HOME_CACHE_VERSION, HOME_CACHE_TTL } from './constants';
 import { normalizeSortOrder } from './lib/utils';
 import { getBookmarkSyncClient } from './lib/bookmark-sync-auth';

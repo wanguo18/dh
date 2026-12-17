@@ -1,4 +1,4 @@
-// functions/api/wallpaper.js
+﻿// functions/api/wallpaper.js
 
 import { jsonResponse, errorResponse } from '../_middleware';
 

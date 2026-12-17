@@ -1,11 +1,11 @@
-// functions/api/pending/index.js
+﻿// functions/api/pending/index.js
 import { isAdminAuthenticated, errorResponse, jsonResponse } from '../../_middleware';
 import { parsePagination } from '../../lib/utils';
 import { resolveRuntimeEnv } from '../../lib/storage-adapter';
 
 export async function onRequestGet(context) {
   const env = resolveRuntimeEnv(context.env);
-  const { request, env } = context;
+    const { request } = context;
   
   if (!(await isAdminAuthenticated(request, env))) {
     return errorResponse('Unauthorized', 401);

@@ -1,4 +1,4 @@
-import { jsonChunks, normalizeUrlForStorage, normalizeUrlKey } from './utils';
+﻿import { jsonChunks, normalizeUrlForStorage, normalizeUrlKey } from './utils';
 import { normalizeBookmarkUrl } from './validators';
 
 // 原文和实际存储值都必须能通过导入校验。同步日志仍按下载当时的原文单独校验。

@@ -1,4 +1,4 @@
-// functions/lib/card-renderer.js
+﻿// functions/lib/card-renderer.js
 // 渲染站点卡片网格 HTML
 
 import { buildCardTemplateConfig, buildCardViewModel } from './card-model';

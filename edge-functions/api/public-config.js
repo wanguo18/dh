@@ -1,4 +1,4 @@
-// functions/api/public-config.js
+﻿// functions/api/public-config.js
 import { jsonResponse } from '../_middleware';
 import { getSettingsKeys, parseSettings } from '../lib/settings-parser';
 import { getTurnstileConfig } from '../lib/turnstile';

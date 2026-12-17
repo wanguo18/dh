@@ -1,4 +1,4 @@
-// functions/lib/bookmark-export.js
+﻿// functions/lib/bookmark-export.js
 // 书签导出数据查询：供手动导出与 WebDAV 备份共用
 
 import { normalizeUrlKey } from './utils';

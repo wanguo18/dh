@@ -1,4 +1,4 @@
-// functions/lib/utils.js
+﻿// functions/lib/utils.js
 // 共用工具函数
 
 import { FONT_MAP } from '../constants';

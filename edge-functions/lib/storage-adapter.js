@@ -1,4 +1,4 @@
-// functions/lib/storage-adapter.js
+﻿// functions/lib/storage-adapter.js
 
 function normalizeTursoHttpUrl(rawUrl) {
   const trimmed = String(rawUrl || '').trim().replace(/\/+$/, '');

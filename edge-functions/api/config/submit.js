@@ -1,4 +1,4 @@
-// functions/api/config/submit.js
+﻿// functions/api/config/submit.js
 import { isSubmissionEnabled, errorResponse, jsonResponse } from '../../_middleware';
 import { consumeRateLimit, getClientIp, RATE_LIMIT_UNAVAILABLE_MESSAGE } from '../../lib/rate-limit';
 import { normalizeStoredBookmarkUrl } from '../../lib/site-url';
@@ -8,7 +8,7 @@ import { resolveRuntimeEnv } from '../../lib/storage-adapter';
 
 export async function onRequestPost(context) {
   const env = resolveRuntimeEnv(context.env);
-  const { request, env } = context;
+    const { request } = context;
 
   if (!isSubmissionEnabled(env)) {
     return errorResponse('Public submission disabled', 403);

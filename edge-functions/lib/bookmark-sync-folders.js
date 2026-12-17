@@ -1,4 +1,4 @@
-import { INPUT_LIMITS } from './validators';
+﻿import { INPUT_LIMITS } from './validators';
 
 function previousData(row) {
   try { return JSON.parse(row?.sync_data || '{}') || {}; } catch { return {}; }

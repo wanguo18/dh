@@ -83,7 +83,7 @@ function groupPrivateCategoriesByDepth(privateCategories) {
 
 export async function onRequestPost(context) {
   const env = resolveRuntimeEnv(context.env);
-  const { request } = context;
+    const { request } = context;
   const REORDER_CHUNK_SIZE = 100;
   
   if (!(await isAdminAuthenticated(request, env))) {

@@ -1,4 +1,4 @@
-import { validateOpaqueText } from './validators';
+﻿import { validateOpaqueText } from './validators';
 
 export const DEFAULT_WORKERS_AI_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 

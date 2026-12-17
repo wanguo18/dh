@@ -1,4 +1,4 @@
-// functions/api/update-description.js
+﻿// functions/api/update-description.js
 import { isAdminAuthenticated, errorResponse, jsonResponse, markHomeCacheDirty } from '../_middleware';
 import { buildFaviconUrl } from '../lib/utils';
 import { normalizeBookmarkDesc, normalizeBookmarkLogo, normalizeOptionalBookmarkUrl } from '../lib/validators';
@@ -6,7 +6,7 @@ import { resolveRuntimeEnv } from '../lib/storage-adapter';
 
 export async function onRequestPost(context) {
   const env = resolveRuntimeEnv(context.env);
-  const { request, env } = context;
+    const { request } = context;
 
   // 1. 身份验证
   if (!(await isAdminAuthenticated(request, env))) {

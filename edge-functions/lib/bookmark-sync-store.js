@@ -1,4 +1,4 @@
-import { buildFaviconUrl, normalizeUrlKey } from './utils';
+﻿import { buildFaviconUrl, normalizeUrlKey } from './utils';
 import { buildSyncFolderStatements } from './bookmark-sync-folder-store';
 import { buildSyncReadScope } from './bookmark-sync-read-scope';
 

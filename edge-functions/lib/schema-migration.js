@@ -1,4 +1,4 @@
-import { DB_SCHEMA, SCHEMA_VERSION, PREVIOUS_SCHEMA_VERSION } from '../constants';
+﻿import { DB_SCHEMA, SCHEMA_VERSION, PREVIOUS_SCHEMA_VERSION } from '../constants';
 import { normalizeUrlKey } from './utils';
 
 const BASE_SCHEMA_STATEMENTS = DB_SCHEMA.split(';').map(sql => sql.trim()).filter(Boolean);

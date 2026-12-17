@@ -1,4 +1,4 @@
-// functions/lib/privacy-guard.js
+﻿// functions/lib/privacy-guard.js
 // 把某个分类的整棵子树（含自身）标记为私密：分类与其下书签同步置位。
 // 分类改私密（api/categories/[id].js）与导入（api/config/import.js）共用这一份构造逻辑。
 

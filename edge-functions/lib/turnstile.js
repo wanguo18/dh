@@ -1,4 +1,4 @@
-const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
+﻿const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 
 export function getTurnstileConfig(env = {}) {
   const siteKey = String(env.TURNSTILE_SITE_KEY || '').trim();

@@ -6,7 +6,7 @@ import { resolveRuntimeEnv } from '../../lib/storage-adapter';
 
 export async function onRequestPost(context) {
   const env = resolveRuntimeEnv(context.env);
-  const { request } = context;
+    const { request } = context;
   
   if (!(await isAdminAuthenticated(request, env))) {
     return errorResponse('Unauthorized', 401);

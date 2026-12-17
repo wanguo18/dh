@@ -1,4 +1,4 @@
-export const RATE_LIMIT_UNAVAILABLE_MESSAGE = '限流服务暂时不可用，请稍后重试';
+﻿export const RATE_LIMIT_UNAVAILABLE_MESSAGE = '限流服务暂时不可用，请稍后重试';
 
 export function getClientIp(request) {
   return request.headers.get('CF-Connecting-IP')?.trim() || 'unknown';

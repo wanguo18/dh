@@ -1,4 +1,4 @@
-import { INPUT_LIMITS, normalizeBookmarkName, normalizeBookmarkUrl, normalizeCategoryName, validateImportSizes } from './validators';
+﻿import { INPUT_LIMITS, normalizeBookmarkName, normalizeBookmarkUrl, normalizeCategoryName, validateImportSizes } from './validators';
 import { getUrlMatchCandidates } from './utils';
 import { parseBookmarkUrl } from '../../extension/sync-url-match.js';
 import { buildSyncFolderPlan, hasNestedSyncRoots } from './bookmark-sync-folders';

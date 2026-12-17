@@ -1,4 +1,4 @@
-import { digestSyncValue } from './bookmark-sync-auth';
+﻿import { digestSyncValue } from './bookmark-sync-auth';
 import { syncError, matchesSyncFolderScope } from './bookmark-sync-model';
 import { IMPORT_BODY_MAX_BYTES, IMPORT_BODY_MAX_MB, INPUT_LIMITS, validateImportCounts, validateImportSizes } from './validators';
 import { hasNestedSyncRoots } from './bookmark-sync-folders';

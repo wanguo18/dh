@@ -1,4 +1,4 @@
-// functions/admin/login.js
+﻿// functions/admin/login.js
 
 import { timingSafeEqual, buildSessionCookie, MAX_TIMING_SAFE_INPUT_LENGTH } from '../_middleware';
 import { consumeRateLimit, clearRateLimitIfUnchanged, getClientIp, RATE_LIMIT_UNAVAILABLE_MESSAGE } from '../lib/rate-limit';
@@ -149,7 +149,7 @@ function renderLoginPage(message = '', env = {}, status = 200) {
 
 // GET: 显示登录页面
 export async function onRequestGet(context) {
-  const { request, env } = context;
+    const { request } = context;
   const url = new URL(request.url);
   const error = url.searchParams.get('error');
 
@@ -158,7 +158,7 @@ export async function onRequestGet(context) {
 
 // POST: 处理登录提交
 export async function onRequestPost(context) {
-  const { request, env } = context;
+    const { request } = context;
 
   try {
     // 获取客户端 IP

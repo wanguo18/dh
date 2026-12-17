@@ -1,9 +1,9 @@
-// functions/api/config/export.js
+﻿// functions/api/config/export.js
 import { isAdminAuthenticated, errorResponse } from '../../_middleware';
 import { fetchBookmarkExport } from '../../lib/bookmark-export';
 
 export async function onRequestGet(context) {
-  const { request, env } = context;
+    const { request } = context;
 
   if (!(await isAdminAuthenticated(request, env))) {
     return errorResponse('Unauthorized', 401);

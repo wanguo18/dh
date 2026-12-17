@@ -1,4 +1,4 @@
-import { syncError } from './bookmark-sync-model';
+﻿import { syncError } from './bookmark-sync-model';
 import { normalizeBookmarkName, normalizeBookmarkUrl, normalizeCategoryName } from './validators';
 import { normalizeUrlForStorage } from './utils';
 

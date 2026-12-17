@@ -1,10 +1,10 @@
-// functions/admin/index.js
+﻿// functions/admin/index.js
 
 import { buildSessionCookie, isAdminAuthenticated, getSessionToken } from '../_middleware';
 
 // GET: 显示管理页面或重定向到登录
 export async function onRequestGet(context) {
-  const { request, env } = context;
+    const { request } = context;
 
   if (!(await isAdminAuthenticated(request, env))) {
     return new Response(null, {

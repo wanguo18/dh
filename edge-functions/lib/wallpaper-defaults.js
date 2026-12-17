@@ -1,4 +1,4 @@
-// functions/lib/wallpaper-defaults.js
+﻿// functions/lib/wallpaper-defaults.js
 // 各卡片风格的默认壁纸（唯一数据源）
 // 前台 public/js/wallpaper-defaults.js 由 scripts/update-versions.js 从此文件同步生成，请勿手改前台副本。
 

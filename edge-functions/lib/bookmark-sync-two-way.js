@@ -1,4 +1,4 @@
-import { buildBookmarkSyncPlan, syncError } from './bookmark-sync-model';
+﻿import { buildBookmarkSyncPlan, syncError } from './bookmark-sync-model';
 import { getSyncProjectScope } from './bookmark-sync-project';
 import { getUrlMatchCandidates, normalizeUrlKey } from './utils';
 import { buildDownloadedBindings } from './bookmark-sync-downloads';

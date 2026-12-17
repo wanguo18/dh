@@ -1,4 +1,4 @@
-import { SYNC_PLAN_TABLES } from './bookmark-sync-store';
+﻿import { SYNC_PLAN_TABLES } from './bookmark-sync-store';
 import { INPUT_LIMITS } from './validators';
 
 // 复用现有 CHECK 约束保护每批写入，校验与写入之间没有并发窗口。

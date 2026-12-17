@@ -1,4 +1,4 @@
-// functions/lib/webdav-client.js
+﻿// functions/lib/webdav-client.js
 // 极简 WebDAV 上传客户端：Basic 认证 + PUT，目录缺失时逐级 MKCOL 后重试
 // 注意：任何返回值与日志都不得包含密码
 

@@ -52,7 +52,7 @@ function isCycleGuardError(error) {
 
 export async function onRequestPut(context) {
   const env = resolveRuntimeEnv(context.env);
-  const { request, params } = context;
+    const { request, params } = context;
   const categoryId = decodeURIComponent(params.id);
   
   if (!(await isAdminAuthenticated(request, env))) {

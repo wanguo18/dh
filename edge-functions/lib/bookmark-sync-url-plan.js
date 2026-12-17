@@ -1,4 +1,4 @@
-import { getUrlMatchCandidates } from './utils';
+﻿import { getUrlMatchCandidates } from './utils';
 
 // 先检查最终归属；被冲突阻止的更新不能替其他书签释放旧网址。
 export function resolveSyncUrlPlan(entries, sites, { matches, duplicateIds }) {

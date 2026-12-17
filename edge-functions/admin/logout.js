@@ -1,9 +1,9 @@
-// functions/admin/logout.js
+﻿// functions/admin/logout.js
 
 import { getSessionToken, buildSessionCookie } from '../_middleware';
 
 export async function onRequest(context) {
-  const { request, env } = context;
+    const { request } = context;
 
   if (request.method !== 'POST') {
     return new Response('Method Not Allowed', { status: 405 });

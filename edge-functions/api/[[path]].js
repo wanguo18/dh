@@ -1,4 +1,4 @@
-// functions/api/[[path]].js
+﻿// functions/api/[[path]].js
 import { errorResponse } from '../_middleware';
 
 // Pages Functions 没有为 HEAD 自动复用 onRequestGet；未匹配到方法时，

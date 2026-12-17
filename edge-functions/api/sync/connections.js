@@ -1,4 +1,4 @@
-import { isAdminAuthenticated, errorResponse, jsonResponse } from '../../_middleware';
+﻿import { isAdminAuthenticated, errorResponse, jsonResponse } from '../../_middleware';
 import { normalizeRequiredText } from '../../lib/validators';
 import { digestSyncValue } from '../../lib/bookmark-sync-auth';
 import { resolveRuntimeEnv } from '../../lib/storage-adapter';

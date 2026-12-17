@@ -1,4 +1,4 @@
-// functions/lib/settings-parser.js
+﻿// functions/lib/settings-parser.js
 // 从 DB 查询结果解析设置值为结构化对象
 
 import { FONT_MAP } from '../constants';

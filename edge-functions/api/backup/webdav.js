@@ -98,7 +98,7 @@ async function loadWebdavConfig(env) {
  * @returns {Promise<{error?: Response, config?: object, baseUrl?: string, password?: string}>}
  */
 async function prepareWebdav(context, rateKey, busyMessage) {
-  const { request } = context;
+    const { request } = context;
 
   if (!(await isAdminAuthenticated(request, env))) {
     return { error: errorResponse('Unauthorized', 401) };

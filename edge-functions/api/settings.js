@@ -1,4 +1,4 @@
-
+﻿
 import { isAdminAuthenticated, errorResponse, jsonResponse, markHomeCacheDirty } from '../_middleware';
 import { getSettingsKeys, normalizeSettingValueForStorage } from '../lib/settings-parser';
 import { sanitizeUrl } from '../lib/utils';
@@ -122,7 +122,7 @@ function normalizeAiSettingValue(key, value) {
 
 export async function onRequestGet(context) {
   const env = resolveRuntimeEnv(context.env);
-  const { request, env } = context;
+    const { request } = context;
 
   if (!(await isAdminAuthenticated(request, env))) {
     return errorResponse('Unauthorized', 401);
@@ -179,7 +179,7 @@ export async function onRequestGet(context) {
 
 export async function onRequestPost(context) {
   const env = resolveRuntimeEnv(context.env);
-  const { request, env } = context;
+    const { request } = context;
 
   if (!(await isAdminAuthenticated(request, env))) {
     return errorResponse('Unauthorized', 401);

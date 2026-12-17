@@ -1,4 +1,4 @@
-import { escapeHTML, sanitizeUrl } from './utils';
+﻿import { escapeHTML, sanitizeUrl } from './utils';
 import { resolveBackgroundTransparency } from './settings-parser';
 
 function getDeviceSetting(settings, device, key, fallback = '') {

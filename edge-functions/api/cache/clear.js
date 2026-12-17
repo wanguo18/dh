@@ -1,7 +1,7 @@
-import { isAdminAuthenticated, errorResponse, jsonResponse, clearHomeCache, clearHomeCacheDirty, clearGraphCache } from '../../_middleware';
+﻿import { isAdminAuthenticated, errorResponse, jsonResponse, clearHomeCache, clearHomeCacheDirty, clearGraphCache } from '../../_middleware';
 
 export async function onRequestPost(context) {
-  const { request, env } = context;
+    const { request } = context;
 
   if (!(await isAdminAuthenticated(request, env))) {
     return errorResponse('Unauthorized', 401);

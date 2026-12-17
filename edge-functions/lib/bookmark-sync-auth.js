@@ -1,4 +1,4 @@
-import { resolveRuntimeEnv } from './storage-adapter';
+﻿import { resolveRuntimeEnv } from './storage-adapter';
 
 export async function digestSyncValue(value) {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
