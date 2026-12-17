@@ -1,4 +1,4 @@
-import { isAdminAuthenticated, errorResponse, jsonResponse, markHomeCacheDirty } from '../../_middleware';
+﻿import { isAdminAuthenticated, errorResponse, jsonResponse, markHomeCacheDirty } from '../../_middleware';
 import { resolveRuntimeEnv } from '../../lib/storage-adapter';
 
 async function findPrivateCategoriesForSites(env, idChunks) {
@@ -83,7 +83,7 @@ function groupPrivateCategoriesByDepth(privateCategories) {
 
 export async function onRequestPost(context) {
   const env = resolveRuntimeEnv(context.env);
-  const { request, env } = context;
+  const { request } = context;
   const REORDER_CHUNK_SIZE = 100;
   
   if (!(await isAdminAuthenticated(request, env))) {
