@@ -1,4 +1,4 @@
-// functions/api/backup/webdav.js
+﻿// functions/api/backup/webdav.js
 // 手动触发的书签 WebDAV 备份（仅备份分类 + 书签，含私密内容）
 
 import { isAdminAuthenticated, errorResponse, jsonResponse } from '../../_middleware';
@@ -98,7 +98,7 @@ async function loadWebdavConfig(env) {
  * @returns {Promise<{error?: Response, config?: object, baseUrl?: string, password?: string}>}
  */
 async function prepareWebdav(context, rateKey, busyMessage) {
-  const { request, env } = context;
+  const { request } = context;
 
   if (!(await isAdminAuthenticated(request, env))) {
     return { error: errorResponse('Unauthorized', 401) };
@@ -132,7 +132,7 @@ async function prepareWebdav(context, rateKey, busyMessage) {
 
 export async function onRequestPost(context) {
   const env = resolveRuntimeEnv(context.env);
-  const { env } = context;
+  
 
   try {
     const prepared = await prepareWebdav(context, 'webdav_backup', '备份请求过于频繁，请稍后再试');
