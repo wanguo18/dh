@@ -1,11 +1,11 @@
-// functions/api/categories/index.js
+﻿// functions/api/categories/index.js
 import { isAdminAuthenticated, isSubmissionEnabled, errorResponse, jsonResponse } from '../../_middleware';
 import { parsePagination } from '../../lib/utils';
 import { resolveRuntimeEnv } from '../../lib/storage-adapter';
 
 export async function onRequestGet(context) {
   const env = resolveRuntimeEnv(context.env);
-  const { request, env } = context;
+    const { request } = context;
   const url = new URL(request.url);
   const isPublicScope = url.searchParams.get('scope') === 'public';
 
