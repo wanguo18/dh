@@ -1,4 +1,4 @@
-// functions/api/categories/create.js
+﻿// functions/api/categories/create.js
 import { isAdminAuthenticated, errorResponse, jsonResponse, normalizeSortOrder, markHomeCacheDirty } from '../../_middleware';
 import { normalizeCategoryName } from '../../lib/validators';
 import { insertCategory, isPrivateParentConflict } from '../../lib/category-write';
@@ -6,7 +6,7 @@ import { resolveRuntimeEnv } from '../../lib/storage-adapter';
 
 export async function onRequestPost(context) {
   const env = resolveRuntimeEnv(context.env);
-  const { request, env } = context;
+  const { request } = context;
   
   if (!(await isAdminAuthenticated(request, env))) {
     return errorResponse('Unauthorized', 401);
